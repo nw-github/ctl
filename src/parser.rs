@@ -1925,13 +1925,12 @@ impl<'a> Parser<'a> {
             if let Some(impl_span) = this.next_if(Token::Impl) {
                 this.invalid_here(tk_public);
                 impls.push(this.impl_block(attrs, impl_span, tk_unsafe.is_some()));
-            } else if let Some(func) = this.try_function(config, attrs) {
+            } else if let Some(func) = this.try_function(config, attrs.clone()) {
                 match func {
                     Left(func) => functions.push(func),
                     Right(func) => operators.push(func),
                 }
             } else if let Some(name) = this.expect_ident_2("expected name") {
-                // TODO: apply the attributes to the next member
                 this.invalid_here(tk_public.filter(|_| union));
                 this.invalid_here(tk_unsafe);
                 this.expect(Token::Colon);
@@ -1942,7 +1941,7 @@ impl<'a> Parser<'a> {
                     this.expect(Token::Comma);
                 }
 
-                members.push(Member { vis, ty, name, default: value });
+                members.push(Member { attrs, vis, ty, name, default: value });
             }
         });
 
@@ -1974,8 +1973,7 @@ impl<'a> Parser<'a> {
             if let Some(impl_span) = this.next_if(Token::Impl) {
                 this.invalid_here(tk_public);
                 impls.push(this.impl_block(attrs, impl_span, tk_unsafe.is_some()));
-            } else if let Some(func) = this.try_function(config, attrs) {
-                // TODO: apply the attributes to the next member
+            } else if let Some(func) = this.try_function(config, attrs.clone()) {
                 match func {
                     Left(func) => functions.push(func),
                     Right(func) => operators.push(func),
@@ -1989,7 +1987,13 @@ impl<'a> Parser<'a> {
                     let value = this.next_if(Token::Assign).map(|_| this.expression());
                     this.expect(Token::Comma);
 
-                    members.push(Member { vis: Visibility::Public, name, ty, default: value });
+                    members.push(Member {
+                        attrs,
+                        vis: Visibility::Public,
+                        name,
+                        ty,
+                        default: value,
+                    });
                 }
             } else if let Some(name) = this.expect_ident_2("expected variant name") {
                 this.invalid_here(tk_public);
@@ -2016,7 +2020,7 @@ impl<'a> Parser<'a> {
                     this.expect(Token::Comma);
                 }
 
-                variants.push(Variant { name, data, tag });
+                variants.push(Variant { attrs, name, data, tag });
             }
         });
 

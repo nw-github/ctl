@@ -808,6 +808,10 @@ impl<'a> TypeChecker<'a> {
         id
     }
 
+    fn enabled_members<'b>(&mut self, base: &'b Struct) -> Vec<&'b Member> {
+        base.members.iter().filter(|m| !self.check_disabled(&m.attrs, m.name.span, true)).collect()
+    }
+
     fn declare_struct(
         &mut self,
         span: Span,
@@ -815,14 +819,14 @@ impl<'a> TypeChecker<'a> {
         attrs: &Attributes,
         packed: bool,
     ) -> DStmt {
-        let constructor_vis =
-            if base.vis.is_public() && base.members.iter().all(|m| m.vis.is_public()) {
-                Visibility::Public
-            } else if base.vis.is_library() && base.members.iter().all(|m| m.vis.is_library()) {
-                Visibility::Library
-            } else {
-                Visibility::Private
-            };
+        let enabled = self.enabled_members(base);
+        let constructor_vis = if base.vis.is_public() && enabled.iter().all(|m| m.vis.is_public()) {
+            Visibility::Public
+        } else if base.vis.is_library() && enabled.iter().all(|m| m.vis.is_library()) {
+            Visibility::Library
+        } else {
+            Visibility::Private
+        };
         let (ut, init, mut fns, impls) = self.enter(ScopeKind::None, |this| {
             let init = this.enter(ScopeKind::None, |this| {
                 this.declare_fn(Located::nowhere(&Fn {
@@ -833,8 +837,7 @@ impl<'a> TypeChecker<'a> {
                     variadic: false,
                     is_unsafe: false,
                     type_params: vec![],
-                    params: base
-                        .members
+                    params: enabled
                         .iter()
                         .map(|member| Param {
                             keyword: true,
@@ -849,8 +852,8 @@ impl<'a> TypeChecker<'a> {
                     typ: FunctionType::Normal,
                 }))
             });
-            let mut members = IndexMap::with_capacity(base.members.len());
-            for member in base.members.iter() {
+            let mut members = IndexMap::with_capacity(enabled.len());
+            for member in enabled {
                 let prev = members.insert(
                     member.name.data,
                     CheckedMember::new(
@@ -915,7 +918,7 @@ impl<'a> TypeChecker<'a> {
             let mut members = IndexMap::with_capacity(base.members.len());
             let mut params = Vec::with_capacity(base.members.len());
             let mut fns = Vec::with_capacity(base.members.len());
-            for member in base.members.iter() {
+            for member in this.enabled_members(base) {
                 if members
                     .insert(
                         member.name.data,
@@ -945,6 +948,10 @@ impl<'a> TypeChecker<'a> {
 
             let mut enum_union = true;
             for variant in pvariants {
+                if this.check_disabled(&variant.attrs, variant.name.span, true) {
+                    continue;
+                }
+
                 let mut params = params.clone();
                 if let Some((smembers, _)) = &variant.data {
                     enum_union = false;
@@ -1031,7 +1038,7 @@ impl<'a> TypeChecker<'a> {
     fn declare_unsafe_union(&mut self, span: Span, base: &Struct, attrs: &Attributes) -> DStmt {
         let (ut, fns, impls) = self.enter(ScopeKind::None, |this| {
             let mut members = IndexMap::with_capacity(base.members.len());
-            for member in base.members.iter() {
+            for member in this.enabled_members(base) {
                 let prev = members.insert(
                     member.name.data,
                     CheckedMember::new(

@@ -499,6 +499,7 @@ pub struct OperatorFn {
 
 #[derive(Clone)]
 pub struct Member {
+    pub attrs: Attributes,
     pub vis: Visibility,
     pub name: Located<StrId>,
     pub ty: TypeHint,
@@ -514,6 +515,7 @@ pub struct VariantData {
 
 #[derive(Clone)]
 pub struct Variant {
+    pub attrs: Attributes,
     pub name: Located<StrId>,
     pub data: Option<(Vec<VariantData>, TypeHint)>,
     pub tag: Option<Expr>,

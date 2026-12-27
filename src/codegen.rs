@@ -2985,12 +2985,15 @@ impl<'a> Codegen<'a> {
                         .and_then(|ut| self.proj.scopes.get(ut.id).kind.as_union())
                         .and_then(|union| union.discriminant(variant).cloned().zip(Some(union.tag)))
                         .unwrap();
-                    conditions.next(|buf| {
-                        usebuf!(self, buf, {
-                            write_de!(self.buffer, "{src}.{UNION_TAG_NAME}==");
-                            self.emit_literal(tag, ty);
-                        })
-                    });
+                    // Conditional compilation can leave a single variant with no tag field.
+                    if ty.size_and_align(&self.proj.scopes, &self.proj.types).0 != 0 {
+                        conditions.next(|buf| {
+                            usebuf!(self, buf, {
+                                write_de!(self.buffer, "{src}.{UNION_TAG_NAME}==");
+                                self.emit_literal(tag, ty);
+                            })
+                        });
+                    }
 
                     if let Some(pattern) = pattern {
                         self.emit_pattern_inner(
